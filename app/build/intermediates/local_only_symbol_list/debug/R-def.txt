@@ -1,0 +1,15 @@
+R_DEF: Internal format may change without notice
+local
+color accent_emerald
+color accent_indigo
+color bg_slate
+color black
+color ic_launcher_background
+color white
+id webview
+layout activity_main
+mipmap ic_launcher
+mipmap ic_launcher_foreground
+mipmap ic_launcher_round
+style Theme.FlexiBill
+xml file_paths

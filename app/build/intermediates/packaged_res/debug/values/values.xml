@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent_emerald">#10b981</color>
+    <color name="accent_indigo">#6366f1</color>
+    <color name="bg_slate">#0f172a</color>
+    <color name="black">#000000</color>
+    <color name="ic_launcher_background">#1F1F55</color>
+    <color name="white">#ffffff</color>
+    <style name="Theme.FlexiBill" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:statusBarColor">@color/bg_slate</item>
+        <item name="android:navigationBarColor">@color/bg_slate</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

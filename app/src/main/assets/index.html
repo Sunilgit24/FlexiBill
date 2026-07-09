@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FlexiBill POS - Multi-Shop Billing System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Local offline QR code library -->
+    <script src="js/qrcode.min.js" defer></script>
+</head>
+<body>
+
+    <div class="app-shell">
+        
+        <!-- SIDEBAR NAVIGATION -->
+        <nav class="app-nav">
+            <div class="brand-section">
+                <div class="brand-logo-icon">F</div>
+                <div class="brand-title">FlexiBill POS</div>
+            </div>
+            
+            <div class="nav-links">
+                <button class="nav-item active" data-target="billing-screen">
+                    <span class="nav-item-icon">🛒</span> Billing
+                </button>
+                <button class="nav-item" data-target="products-screen">
+                    <span class="nav-item-icon">📦</span> Products
+                </button>
+                <button class="nav-item" data-target="history-screen">
+                    <span class="nav-item-icon">📋</span> History
+                </button>
+                <button class="nav-item" data-target="reports-screen">
+                    <span class="nav-item-icon">📈</span> Reports
+                </button>
+                <button class="nav-item" data-target="settings-screen">
+                    <span class="nav-item-icon">⚙️</span> Settings
+                </button>
+            </div>
+            
+            <div class="nav-footer">
+                v1.0.0 (Offline)
+            </div>
+        </nav>
+
+        <!-- APP SCREENS CONTAINER -->
+        <main class="app-content">
+            
+            <!-- ONE-TIME PROFILE SETUP SCREEN -->
+            <div id="setup-screen" class="app-screen">
+                <div class="screen-header">
+                    <h1 class="screen-title">Shop Profile Setup</h1>
+                </div>
+                <div class="card-panel" style="max-width: 500px; margin: 0 auto;">
+                    <div class="panel-title">Initial Shop Setup (Required)</div>
+                    <form id="setup-form">
+                        <div class="form-group">
+                            <label for="setup-shop-name">Shop Name*</label>
+                            <input type="text" id="setup-shop-name" required placeholder="e.g. ABC GENERAL STORE">
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-owner-name">Owner Name*</label>
+                            <input type="text" id="setup-owner-name" required placeholder="e.g. S F">
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-mobile">Mobile Number*</label>
+                            <input type="tel" id="setup-mobile" required placeholder="e.g. 9876543210" pattern="[0-9]{10}">
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-upi-id">UPI ID (for payments)*</label>
+                            <input type="text" id="setup-upi-id" required placeholder="e.g. abc@ybl">
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-address">Address*</label>
+                            <textarea id="setup-address" rows="3" required placeholder="e.g. Shrirampur"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-gst">GST Number (Optional)</label>
+                            <input type="text" id="setup-gst" placeholder="e.g. 27AAAAA0000A1Z5">
+                        </div>
+                        <div class="form-group">
+                            <label for="setup-logo-file">Shop Logo (Optional)</label>
+                            <div class="image-upload-wrapper">
+                                <span>Upload Logo</span>
+                                <input type="file" id="setup-logo-file" accept="image/*">
+                                <img id="setup-logo-preview" class="image-preview" alt="Logo preview">
+                                <input type="hidden" id="setup-logo-base64">
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-submit" style="width: 100%;">Save Shop Profile</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- BILLING SCREEN -->
+            <div id="billing-screen" class="app-screen active">
+                <div class="billing-layout">
+                    <!-- Left Main Area: Search + Product grid -->
+                    <div class="billing-main">
+                        <div class="search-header">
+                            <div class="search-input-wrapper" style="display: flex; gap: 8px; width: 100%;">
+                                <input type="text" id="billing-search" placeholder="🔍 Search product name or category..." style="flex-grow: 1;">
+                                <button type="button" id="btn-open-margin-lookup" class="btn" style="padding: 10px 14px; font-weight: 600; border: 1px solid rgba(168, 85, 247, 0.3); background: rgba(168, 85, 247, 0.15); color: #c084fc; border-radius: var(--border-radius-md); font-size: 0.85rem; display: flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer;">
+                                    🔑 Margin
+                                </button>
+                            </div>
+                            <div class="mode-switch-container">
+                                <span id="billing-mode-label" class="mode-retail">Retail Mode</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="billing-mode-toggle">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div id="billing-product-grid" class="product-grid">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Right Sidebar Area: Current Bill Cart -->
+                    <aside class="billing-sidebar">
+                        <div class="cart-header">
+                            <span class="cart-title">Current Bill</span>
+                            <span id="billing-invoice-no" class="invoice-badge">Invoice #10001</span>
+                            <button type="button" id="btn-close-cart-drawer" class="cart-close-drawer-btn">✕ Close</button>
+                        </div>
+                        
+                        <div id="cart-items-list" class="cart-items-container">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                        
+                        <div class="cart-footer">
+                            <div class="cart-total-row">
+                                <span class="cart-total-label">Total Amount:</span>
+                                <span id="cart-total-amount" class="cart-total-value">₹0.00</span>
+                            </div>
+                            <div class="cart-actions">
+                                <button id="btn-save-bill" class="btn-primary">💾 Save</button>
+                                <button id="btn-print-bill" class="btn-secondary">🖨️ Print & Save</button>
+                                <button id="btn-clear-cart" class="btn-clear">Clear Cart</button>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- Floating Cart Toggle Bar for Mobile Viewports -->
+                <div id="mobile-cart-toggle-bar" class="mobile-cart-toggle-bar">
+                    <span>🛒 View Bill (<span id="mobile-cart-count">0</span> items)</span>
+                    <span id="mobile-cart-total" class="mobile-cart-toggle-total">₹0.00</span>
+                </div>
+            </div>
+
+            <!-- PRODUCT MANAGEMENT SCREEN -->
+            <div id="products-screen" class="app-screen show-form-tab">
+                <div class="screen-header">
+                    <h1 class="screen-title">Product Management</h1>
+                </div>
+
+                <!-- Mobile Tabs for Product Management (Mobile Only) -->
+                <div class="product-tabs-container" id="product-mobile-tabs">
+                    <button type="button" class="product-tab-btn active" data-tab="form">Add Product</button>
+                    <button type="button" class="product-tab-btn" data-tab="list">View Products (<span id="product-count-badge">0</span>)</button>
+                </div>
+                
+                <div class="split-layout">
+                    <!-- Left: Form -->
+                    <div class="form-container" id="product-form-section">
+                        <div class="card-panel" id="product-form-container">
+                            <div class="panel-title" id="product-form-title">Add New Product</div>
+                            <form id="product-form">
+                                <div class="form-group">
+                                    <label for="product-name">Product Name*</label>
+                                    <input type="text" id="product-name" required placeholder="e.g. Item Name">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-category">Category*</label>
+                                    <select id="product-category" required>
+                                        <option value="General">General</option>
+                                        <option value="Plastic">Plastic</option>
+                                        <option value="Crockery">Crockery</option>
+                                        <option value="Grocery">Grocery</option>
+                                        <option value="Others">Others</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-purchase">Purchase Price (Cost Price) (₹)*</label>
+                                    <input type="number" id="product-purchase" step="0.01" required min="0" placeholder="e.g. 150">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-retail">Retail Price (₹)*</label>
+                                    <input type="number" id="product-retail" step="0.01" required min="0" placeholder="e.g. 220">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-wholesale">Wholesale Price (₹)*</label>
+                                    <input type="number" id="product-wholesale" step="0.01" required min="0" placeholder="e.g. 190">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-unit">Unit*</label>
+                                    <select id="product-unit" required>
+                                        <option value="Piece">Piece</option>
+                                        <option value="Dozen">Dozen</option>
+                                        <option value="Box">Box</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-stock">Stock Quantity (Optional)</label>
+                                    <input type="number" id="product-stock" min="0" placeholder="e.g. 50">
+                                </div>
+                                <div class="form-group">
+                                    <label for="product-image-file">Product Image (Optional)</label>
+                                    <div class="image-upload-wrapper">
+                                        <span>Click to Upload Image</span>
+                                        <input type="file" id="product-image-file" accept="image/*">
+                                        <img id="product-image-preview" class="image-preview" alt="Preview">
+                                        <input type="hidden" id="product-image-base64">
+                                    </div>
+                                </div>
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-submit">Save Product</button>
+                                    <button type="button" id="cancel-product-edit" class="btn btn-cancel" style="display: none;">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Right: Table List -->
+                    <div class="card-panel" id="product-list-section" style="overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; padding-right: 10px;">
+                            <span id="product-panel-title-text">All Products</span>
+                            <div id="product-bulk-actions" style="display: none; gap: 10px; align-items: center; width: auto;">
+                                <span id="selected-count-label" style="font-size: 0.85rem; font-weight: bold; color: #a855f7;">0 Selected</span>
+                                <button type="button" id="btn-bulk-delete" class="btn btn-delete" style="padding: 6px 12px; font-size: 0.8rem; margin: 0; box-shadow: none;">🗑️ Delete</button>
+                                <button type="button" id="btn-cancel-select" class="btn btn-cancel" style="padding: 6px 12px; font-size: 0.8rem; margin: 0; box-shadow: none;">Cancel</button>
+                            </div>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-checkbox" style="display: none; width: 40px; text-align: center;"><input type="checkbox" id="check-all-products"></th>
+                                        <th>Image</th>
+                                        <th>Product Name</th>
+                                        <th>Category</th>
+                                        <th>Purchase (₹)</th>
+                                        <th>Retail (₹)</th>
+                                        <th>Wholesale (₹)</th>
+                                        <th>Unit</th>
+                                        <th>Stock</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="products-table-body">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HISTORY / SEARCH BILLS SCREEN -->
+            <div id="history-screen" class="app-screen">
+                <div class="screen-header">
+                    <h1 class="screen-title">Billing History</h1>
+                </div>
+
+                <div class="card-panel" style="flex-grow: 1; display: flex; flex-direction: column; overflow: hidden;">
+                    <div class="search-header" style="margin-bottom: 15px;">
+                        <div class="search-input-wrapper">
+                            <input type="text" id="history-search" placeholder="🔍 Search bill no, mobile number, or date...">
+                        </div>
+                    </div>
+
+                    <div class="filter-tabs-container">
+                        <button class="filter-tab active" data-filter="all">All Bills</button>
+                        <button class="filter-tab" data-filter="today">Today</button>
+                        <button class="filter-tab" data-filter="yesterday">Yesterday</button>
+                        <button class="filter-tab" data-filter="week">Last 7 Days</button>
+                        <button class="filter-tab" data-filter="month">Last Month</button>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Bill No</th>
+                                    <th>Date & Time</th>
+                                    <th>Mobile Number</th>
+                                    <th>Items</th>
+                                    <th>Total (₹)</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-list-body">
+                                <!-- Populated dynamically via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REPORTS SCREEN -->
+            <div id="reports-screen" class="app-screen">
+                <div class="screen-header">
+                    <h1 class="screen-title" id="report-screen-title">Today's Report</h1>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <!-- Scope Selector Tab Group -->
+                        <div style="display: flex; gap: 4px; background: var(--bg-surface); border: 1px solid var(--border-color); padding: 4px; border-radius: var(--border-radius-md); height: 44px; align-items: center;">
+                            <button type="button" id="btn-report-scope-today" class="btn" style="padding: 6px 12px; font-size: 0.8rem; margin: 0; background: var(--accent); color: white; border-radius: 4px; border: none; font-weight: 600; cursor: pointer; height: 100%;">Today</button>
+                            <button type="button" id="btn-report-scope-monthly" class="btn btn-cancel" style="padding: 6px 12px; font-size: 0.8rem; margin: 0; border-radius: 4px; border: none; font-weight: 600; cursor: pointer; height: 100%; box-shadow: none;">Monthly</button>
+                        </div>
+                        <div id="report-month-picker-wrapper" style="display: none;">
+                            <input type="month" id="report-month-picker" class="btn btn-cancel" style="padding: 8px 12px; font-weight: normal; height: 44px; margin-top: 0; box-shadow: none;">
+                        </div>
+                        <button id="btn-print-report" class="btn btn-submit" style="height: 44px; margin-top: 0;">📄 Print Report</button>
+                    </div>
+                </div>
+
+                <div class="reports-layout">
+                    <!-- Metrics grid -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <span class="kpi-label">Total Bills</span>
+                            <span id="report-total-bills" class="kpi-value">0</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Total Sales</span>
+                            <span id="report-total-sales" class="kpi-value">₹0.00</span>
+                        </div>
+                        <div class="kpi-card" style="border: 1px solid rgba(16, 185, 129, 0.2); background: rgba(16, 185, 129, 0.02);">
+                            <span class="kpi-label" style="color: #10b981;">Total Profit</span>
+                            <span id="report-total-profit" class="kpi-value" style="background: linear-gradient(135deg, #10b981, #059669); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">₹0.00</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Best Selling Product</span>
+                            <span id="report-best-selling" class="kpi-value">N/A</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Quantity Sold</span>
+                            <span id="report-qty-sold" class="kpi-value">0</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Average Ticket</span>
+                            <span id="report-avg-bill" class="kpi-value">₹0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown chart table -->
+                    <div class="card-panel">
+                        <div class="panel-title">Product Sales Breakdown</div>
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Product Name</th>
+                                        <th style="text-align: right;">Quantity Sold</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-breakdown-body">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SETTINGS SCREEN -->
+            <div id="settings-screen" class="app-screen">
+                <div class="screen-header">
+                    <h1 class="screen-title">Settings</h1>
+                </div>
+
+                <div class="split-layout scrollable-grid">
+                    <!-- Left: Shop Details Profile settings -->
+                    <div class="card-panel">
+                        <div class="panel-title">Edit Shop Profile</div>
+                        <form id="settings-profile-form">
+                            <div class="form-group">
+                                <label for="settings-profile-shop-name">Shop Name*</label>
+                                <input type="text" id="settings-profile-shop-name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-owner-name">Owner Name*</label>
+                                <input type="text" id="settings-profile-owner-name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-mobile">Mobile Number*</label>
+                                <input type="tel" id="settings-profile-mobile" required pattern="[0-9]{10}">
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-upi-id">UPI ID*</label>
+                                <input type="text" id="settings-profile-upi-id" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-address">Address*</label>
+                                <textarea id="settings-profile-address" rows="3" required></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-gst">GST Number (Optional)</label>
+                                <input type="text" id="settings-profile-gst">
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-profile-logo-file">Shop Logo (Optional)</label>
+                                <div class="image-upload-wrapper">
+                                    <span>Upload Logo</span>
+                                    <input type="file" id="settings-profile-logo-file" accept="image/*">
+                                    <img id="settings-profile-logo-preview" class="image-preview" alt="Logo preview">
+                                    <input type="hidden" id="settings-profile-logo-base64">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-submit" style="width: 100%;">Update Profile</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Printer Width / Themes / Backup DB options -->
+                    <div class="card-panel" style="display: flex; flex-direction: column; gap: 20px;">
+                        <div>
+                            <div class="panel-title">System Settings</div>
+                            <div class="form-group">
+                                <label for="settings-theme">Color Theme</label>
+                                <select id="settings-theme">
+                                    <option value="dark">Dark Theme (Neon/Slate)</option>
+                                    <option value="light">Light Theme (Clean/Minimal)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-printer-width">Thermal Printer Width</label>
+                                <select id="settings-printer-width">
+                                    <option value="58mm">58mm (Receipt Roll)</option>
+                                    <option value="80mm">80mm (Wide Roll)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="settings-printer-mode">Printer Connection Mode</label>
+                                <select id="settings-printer-mode">
+                                    <option value="system">Browser System Print (All Devices)</option>
+                                    <option value="ble">Direct Web Bluetooth (BLE Printer)</option>
+                                    <option value="rawbt">Android Print App (RawBT)</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="ble-pairing-section" style="display: none;">
+                                <label>Bluetooth Pairing</label>
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <button type="button" id="btn-pair-printer" class="btn btn-submit" style="flex-grow: 1; padding: 10px;">Pair Printer</button>
+                                    <button type="button" id="btn-disconnect-printer" class="btn btn-cancel" style="padding: 10px; display: none;">Disconnect</button>
+                                </div>
+                                <div id="paired-device-status" style="font-size: 0.8rem; margin-top: 5px; color: var(--text-secondary);">No printer paired.</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="panel-title">Backup & Restore</div>
+                            <div class="form-group" style="display: flex; flex-direction: column; gap: 10px;">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                    <button type="button" id="btn-download-backup" class="btn btn-submit" style="padding: 12px;">📥 Export JSON Backup</button>
+                                    <div class="image-upload-wrapper" style="padding: 10px; border-width: 1px; flex-direction: row; justify-content: center; height: 42px; width: 100%;">
+                                        <span>📤 Import JSON Backup</span>
+                                        <input type="file" id="restore-file-input" accept=".json">
+                                    </div>
+                                </div>
+                                <button type="button" id="btn-export-pdf-ledger" class="btn btn-primary" style="width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent-alt), #0d9488); border: none; color: white;">📄 Export PDF Database Ledger</button>
+                                <button type="button" id="btn-seed-database" class="btn btn-submit" style="width: 100%; padding: 12px; margin-top: 5px; background: linear-gradient(135deg, #a855f7, #7c3aed); border: none; color: white;">🧪 Seed 45 Sample Products</button>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: auto; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                            <div class="panel-title" style="color: var(--danger); border-bottom: none; margin-bottom: 5px;">Danger Zone</div>
+                            <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 15px;">This action will permanently delete all records of historical bills. Products and setup data remain untouched.</p>
+                            <button id="btn-delete-database" class="btn btn-delete" style="width: 100%;">Delete All Billing History</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ================= PAYMENT QR MODAL DIALOG ================= -->
+    <div id="payment-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">Scan QR Code to Pay</div>
+            <div id="payment-qrcode" class="qrcode-wrapper">
+                <!-- QR Code gets rendered here -->
+            </div>
+            <div style="text-align: center; margin: 10px 0;">
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">Total Bill Amount</div>
+                <div id="payment-amount-display" style="font-size: 1.8rem; font-weight: bold; color: var(--accent-alt);">₹0.00</div>
+            </div>
+            <div style="text-align: center; font-size: 0.8rem;">
+                <span style="color: var(--text-secondary);">UPI:</span> <strong id="payment-upi-display" style="color: var(--text-primary);">abc@ybl</strong>
+            </div>
+            <button id="btn-payment-done" class="btn btn-submit" style="width: 100%; padding: 12px; margin-top: 10px;">Payment Completed</button>
+        </div>
+    </div>
+
+    <!-- ================= HISTORICAL RECEIPT DETAIL MODAL ================= -->
+    <div id="history-detail-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 10px;">
+                <span>Receipt Details</span>
+                <span id="close-history-modal" style="cursor: pointer; font-size: 1.25rem; font-weight: normal;">✕</span>
+            </div>
+            <div id="history-bill-details">
+                <!-- Populated dynamically via JS -->
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px;">
+                <button id="btn-reprint-invoice" class="btn btn-submit">🖨️ Re-Print Bill</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= HIDDEN PRINTABLE TEMPLATE AREAS ================= -->
+    
+    <!-- Thermal Printer 58mm / 80mm Invoice Layout -->
+    <div id="thermal-print-area">
+        <div class="print-center">
+            <!-- Shop Logo -->
+            <div id="print-logo-container"></div>
+            <!-- Shop Details -->
+            <h2 id="print-shop-name" style="margin: 4px 0 2px 0;">ABC STORE</h2>
+            <div id="print-owner">Owner: S F</div>
+            <div id="print-mobile">Mobile: 9876543210</div>
+            <div id="print-address" style="font-size: 10px;">Shrirampur</div>
+            <div id="print-gst">GST: 27AAAAA0000A1Z5</div>
+            
+            <div class="print-dashed-line"></div>
+            
+            <div style="text-align: left; display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 10px;">
+                <div><strong>Bill No:</strong> <span id="print-bill-no">00125</span></div>
+                <div><strong>Date:</strong> <span id="print-date">04/07/2026</span></div>
+            </div>
+            
+            <div class="print-dashed-line"></div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align: left;">Item</th>
+                    <th style="text-align: center; width: 30px;">Qty</th>
+                    <th style="text-align: center; width: 50px;">Rate</th>
+                    <th style="text-align: right; width: 60px;">Total</th>
+                </tr>
+            </thead>
+            <tbody id="print-items-body">
+                <!-- Sample contents populated by JS:
+                <tr>
+                    <td>Bucket</td>
+                    <td style="text-align: center;">2</td>
+                    <td style="text-align: right;">₹440.00</td>
+                </tr>
+                -->
+            </tbody>
+        </table>
+
+        <div class="print-dashed-line"></div>
+
+        <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 2px;">
+            <span>Total Qty:</span>
+            <span id="print-total-qty">10</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 1.15em;">
+            <span>TOTAL:</span>
+            <span id="print-total-amount">₹1155.00</span>
+        </div>
+
+        <div class="print-dashed-line"></div>
+
+        <div class="print-center" style="font-size: 9px;">
+            <div>Scan QR to Pay</div>
+            <div id="print-payment-qr"></div>
+            <div>UPI: <span id="print-upi-id">abc@ybl</span></div>
+            
+            <div class="print-dashed-line"></div>
+            
+            <div style="font-size: 10px; font-weight: bold; margin-top: 4px;">Thank You</div>
+            <div style="font-size: 10px; font-weight: bold;">Visit Again</div>
+            
+            <div class="print-dashed-line"></div>
+        </div>
+    </div>
+
+    <!-- Hidden Report Printable Layout (A4 size page) -->
+    <div id="report-print-area" style="font-family: var(--font-primary); padding: 40px; color: black; background-color: white;">
+        <h1 style="text-align: center; margin-bottom: 5px;">Monthly Sales Report</h1>
+        <h3 style="text-align: center; color: #555; margin-bottom: 30px;">Month: <span id="print-report-month">July 2026</span></h3>
+        <hr style="border: none; border-top: 2px solid black; margin-bottom: 30px;">
+        
+        <table style="width: 100%; border-collapse: collapse; font-size: 1.1rem; margin-bottom: 40px;">
+            <tbody>
+                <tr style="border-bottom: 1px solid #ccc;"><td style="padding: 12px; font-weight: bold;">Total Bills</td><td id="print-report-bills" style="padding: 12px; text-align: right;">0</td></tr>
+                <tr style="border-bottom: 1px solid #ccc;"><td style="padding: 12px; font-weight: bold;">Total Sales</td><td id="print-report-sales" style="padding: 12px; text-align: right; font-weight: bold;">₹0.00</td></tr>
+                <tr style="border-bottom: 1px solid #ccc;"><td style="padding: 12px; font-weight: bold;">Best Selling Product</td><td id="print-report-bestselling" style="padding: 12px; text-align: right;">N/A</td></tr>
+                <tr style="border-bottom: 1px solid #ccc;"><td style="padding: 12px; font-weight: bold;">Quantity Sold</td><td id="print-report-qty" style="padding: 12px; text-align: right;">0</td></tr>
+                <tr style="border-bottom: 1px solid #ccc;"><td style="padding: 12px; font-weight: bold;">Average Bill Amount</td><td id="print-report-avg" style="padding: 12px; text-align: right;">₹0.00</td></tr>
+            </tbody>
+        </table>
+        
+        <hr style="border: none; border-top: 1px solid black; margin-top: 40px; margin-bottom: 10px;">
+        <div style="text-align: center; font-size: 0.9rem; color: #666;">Generated from Local Database (Plastic Shop Billing System)</div>
+    </div>
+
+    <!-- Hidden Database Ledger Printable Layout (A4 size page) -->
+    <div id="ledger-print-area" style="font-family: var(--font-primary); padding: 40px; color: black; background-color: white;">
+        <h1 style="text-align: center; margin-bottom: 5px;">Database Backup Ledger</h1>
+        <h3 style="text-align: center; color: #555; margin-bottom: 20px;" id="print-ledger-shop-name">ABC PLASTIC MART</h3>
+        <div style="text-align: center; font-size: 0.9rem; color: #666; margin-bottom: 30px;">
+            Export Date: <span id="print-ledger-date">04/07/2026</span>
+        </div>
+        <hr style="border: none; border-top: 2px solid black; margin-bottom: 30px;">
+        
+        <h2 style="margin-bottom: 10px; border-bottom: 1px solid black; padding-bottom: 5px; font-size: 1.3rem;">1. Products Catalog</h2>
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: 40px;">
+            <thead>
+                <tr style="background-color: #f2f2f2; border-bottom: 2px solid black;">
+                    <th style="padding: 8px; text-align: left;">Product</th>
+                    <th style="padding: 8px; text-align: left;">Category</th>
+                    <th style="padding: 8px; text-align: right;">Retail Price</th>
+                    <th style="padding: 8px; text-align: right;">Wholesale Price</th>
+                    <th style="padding: 8px; text-align: left;">Unit</th>
+                    <th style="padding: 8px; text-align: right;">Stock</th>
+                </tr>
+            </thead>
+            <tbody id="print-ledger-products-body">
+                <!-- Populated dynamically -->
+            </tbody>
+        </table>
+
+        <h2 style="margin-bottom: 10px; border-bottom: 1px solid black; padding-bottom: 5px; font-size: 1.3rem;">2. Billing History</h2>
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: 40px;">
+            <thead>
+                <tr style="background-color: #f2f2f2; border-bottom: 2px solid black;">
+                    <th style="padding: 8px; text-align: left;">Bill No</th>
+                    <th style="padding: 8px; text-align: left;">Date</th>
+                    <th style="padding: 8px; text-align: left;">Customer Mobile</th>
+                    <th style="padding: 8px; text-align: right;">Total Amount</th>
+                </tr>
+            </thead>
+            <tbody id="print-ledger-bills-body">
+                <!-- Populated dynamically -->
+            </tbody>
+        </table>
+        
+        <hr style="border: none; border-top: 1px solid black; margin-top: 40px; margin-bottom: 10px;">
+        <div style="text-align: center; font-size: 0.9rem; color: #666;">Generated from Local Database Backup (Plastic Shop Billing System)</div>
+    </div>
+
+    <!-- Custom Floating Toast Messages Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Custom Quantity Input Modal -->
+    <div id="qty-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 320px; padding: 20px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-lg);">
+            <div class="modal-header" style="font-size: 1.15rem; font-weight: bold; margin-bottom: 15px; color: var(--text-primary); text-align: center;">Set Quantity</div>
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label id="qty-modal-label" for="qty-modal-input" style="display: block; margin-bottom: 8px; font-size: 0.85rem; color: var(--text-secondary); text-align: center;">Enter quantity</label>
+                <input type="number" id="qty-modal-input" min="0" step="1" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-body); color: var(--text-primary); font-size: 1.2rem; text-align: center;" required>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button type="button" id="btn-qty-save" class="btn btn-submit" style="padding: 12px; font-weight: bold; border-radius: 8px; border: none; color: white;">Save</button>
+                <button type="button" id="btn-qty-cancel" class="btn btn-cancel" style="padding: 12px; font-weight: bold; border-radius: 8px;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Text Input Prompt Modal -->
+    <div id="prompt-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 320px; padding: 20px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-lg);">
+            <div class="modal-header" id="prompt-modal-title" style="font-size: 1.15rem; font-weight: bold; margin-bottom: 15px; color: var(--text-primary); text-align: center;">Input Required</div>
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label id="prompt-modal-label" for="prompt-modal-input" style="display: block; margin-bottom: 8px; font-size: 0.85rem; color: var(--text-secondary); text-align: center;">Enter value</label>
+                <input type="text" id="prompt-modal-input" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-body); color: var(--text-primary); font-size: 1rem; text-align: center;">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button type="button" id="btn-prompt-save" class="btn btn-submit" style="padding: 12px; font-weight: bold; border-radius: 8px; border: none; color: white;">Submit</button>
+                <button type="button" id="btn-prompt-cancel" class="btn btn-cancel" style="padding: 12px; font-weight: bold; border-radius: 8px;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 400px; padding: 25px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-lg);">
+            <div class="modal-header" id="confirm-modal-title" style="font-size: 1.25rem; font-weight: bold; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; color: var(--text-primary); text-align: center;">Confirm Action</div>
+            <p id="confirm-modal-message" style="text-align: center; color: var(--text-secondary); margin: 20px 0 25px 0; font-size: 0.95rem; line-height: 1.5;"></p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button type="button" id="btn-confirm-yes" class="btn" style="color: white; padding: 12px; font-weight: bold; border-radius: 8px; cursor: pointer; border: none;">Yes</button>
+                <button type="button" id="btn-confirm-no" class="btn btn-cancel" style="padding: 12px; font-weight: bold; border-radius: 8px; cursor: pointer;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MARGIN LOOKUP MODAL ================= -->
+    <div id="margin-lookup-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 600px; width: 90%; padding: 20px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-lg);">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 15px;">
+                <span style="font-size: 1.25rem; font-weight: bold; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">🔍 Cost & Margin Lookup</span>
+                <button type="button" id="btn-close-margin-modal" style="background: none; border: none; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer; line-height: 1; padding: 0 4px;">✕</button>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <input type="text" id="margin-search-input" placeholder="Search product to check profit margin..." style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background-color: var(--bg-body); color: var(--text-primary); font-size: 1rem;">
+            </div>
+            
+            <div class="table-wrapper" style="max-height: 350px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--border-radius-md);">
+                <table class="app-table" style="min-width: 100%; margin: 0; border: none;">
+                    <thead>
+                        <tr style="position: sticky; top: 0; background: var(--bg-card); z-index: 10; border-bottom: 2px solid var(--border-color);">
+                            <th style="padding: 10px; text-align: left;">Product Name</th>
+                            <th style="padding: 10px; text-align: right;">Cost (₹)</th>
+                            <th style="padding: 10px; text-align: right;">Wholesale (₹)</th>
+                            <th style="padding: 10px; text-align: right;">Retail (₹)</th>
+                            <th style="padding: 10px; text-align: right;">Margin %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="margin-lookup-tbody">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 15px; text-align: center; line-height: 1.4;">
+                💡 Margins color key: <strong style="color: #10b981;">● High (>30%)</strong> | <strong style="color: #a855f7;">● Medium (15-30%)</strong> | <strong style="color: #ef4444;">● Low (<15%)</strong>.
+            </div>
+        </div>
+    </div>
+
+    <!-- Application bootstrap -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
